@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ladda ner BeeLike3D</title>
+</head>
+<body>
+<h1>Klicka här för att ladda ner BeeLike3D</h1>
+<button id="downloadBtn">Ladda ner ZIP</button>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+document.getElementById('downloadBtn').addEventListener('click', async () => {
+    const zip = new JSZip();
+
+    // index.html
+    zip.file("index.html", `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BeeLike3D Enhanced</title>
+<style>
+body { margin: 0; overflow: hidden; font-family: sans-serif; }
+canvas { display: block; }
+#hud { position: absolute; top: 10px; left: 10px; color: white; font-size: 18px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 8px; }
+#shop { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.5); padding: 8px; border-radius: 8px; color: white; }
+button { margin: 4px; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div id="hud">Pollen: 0 | Bins: 3</div>
+<div id="shop">
+  <div>Shop:</div>
+  <button onclick="buyBee('speed')">Buy Speed Bee (10)</button>
+  <button onclick="buyBee('power')">Buy Power Bee (20)</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/examples/js/controls/OrbitControls.js"></script>
+<script src="main.js"></script>
+</body>
+</html>`);
+
+    // main.js
+    zip.file("main.js", `// BeeLike3D Enhanced main.js
+
+// --- Basic Three.js setup ---
+let scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+let camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+let renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Camera controls
+let controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enablePan = false;
+controls.enableZoom = false;
+controls.target.set(0,1,0);
+camera.position.set(0,3,5);
+controls.update();
+
+// Player
+let playerGeo = new THREE.BoxGeometry(1,1,1);
+let playerMat = new THREE.MeshStandardMaterial({color:0xffff00});
+let player = new THREE.Mesh(playerGeo, playerMat);
+player.position.y = 0.5;
+scene.add(player);
+
+// Ground
+let groundGeo = new THREE.PlaneGeometry(50,50);
+let groundMat = new THREE.MeshStandardMaterial({color:0x228B22});
+let ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+// Lights
+let light = new THREE.DirectionalLight(0xffffff,1);
+light.position.set(5,10,7);
+scene.add(light);
+scene.add(new THREE.AmbientLight(0x404040));
+
+// Flowers
+let flowers = [];
+for(let i=0;i<30;i++){
+  let geo = new THREE.ConeGeometry(0.3,0.8,8);
+  let mat = new THREE.MeshStandardMaterial({color:0xff00ff});
+  let f = new THREE.Mesh(geo, mat);
+  f.position.set(Math.random()*40-20,0.4,Math.random()*40-20);
+  f.rotation.x = Math.PI;
+  scene.add(f);
+  flowers.push(f);
+}
+
+// Bees array
+let bees = [
+  {mesh:createBee(0xffff00), type:'normal', bonus:1},
+  {mesh:createBee(0xffff00), type:'normal', bonus:1},
+  {mesh:createBee(0xffff00), type:'normal', bonus:1}
+];
+
+// Enemies (spiders)
+let enemies = [];
+for(let i=0;i<2;i++){
+  let geo = new THREE.SphereGeometry(0.4,8,8);
+  let mat = new THREE.MeshStandardMaterial({color:0x000000});
+  let e = new THREE.Mesh(geo, mat);
+  e.position.set(Math.random()*20-10,0.4,Math.random()*20-10);
+  scene.add(e);
+  enemies.push(e);
+}
+
+// Pollen counter
+let pollen = 0;
+
+// Movement
+let keys = {};
+document.addEventListener('keydown', e=>keys[e.key.toLowerCase()]=true);
+document.addEventListener('keyup', e=>keys[e.key.toLowerCase()]=false);
+
+// Shop
+function buyBee(type){
+  if(type==='speed' && pollen>=10){pollen-=10; bees.push({mesh:createBee(0x00ff00), type:'speed', bonus:2});}
+  if(type==='power' && pollen>=20){pollen-=20; bees.push({mesh:createBee(0x0000ff), type:'power', bonus:3});}
+  updateHUD();
+}
+
+// Create bee helper
+function createBee(color){
+  let geo = new THREE.SphereGeometry(0.2,8,8);
+  let mat = new THREE.MeshStandardMaterial({color:color});
+  let b = new THREE.Mesh(geo, mat);
+  scene.add(b);
+  return b;
+}
+
+// Update HUD
+function updateHUD(){
+  document.getElementById('hud').innerText = \`Pollen: \${pollen} | Bins: \${bees.length}\`;
+}
+
+// Animate loop
+function animate(){
+  requestAnimationFrame(animate);
+
+  // Player movement
+  let speed=0.1;
+  if(keys['w']) player.position.z -= speed;
+  if(keys['s']) player.position.z += speed;
+  if(keys['a']) player.position.x -= speed;
+  if(keys['d']) player.position.x += speed;
+
+  // Camera follow
+  controls.target.set(player.position.x,player.position.y+0.5,player.position.z);
+  controls.update();
+
+  // Bees circle player
+  let time = Date.now()*0.002;
+  bees.forEach((b,i)=>{
+    let radius = 1 + i*0.3;
+    b.mesh.position.x = player.position.x + Math.cos(time+i)*radius;
+    b.mesh.position.y = player.position.y + 0.5 + Math.sin(time+i*2)*0.2;
+    b.mesh.position.z = player.position.z + Math.sin(time+i)*radius;
+  });
+
+  // Flowers collision
+  flowers.forEach(f=>{
+    if(player.position.distanceTo(f.position)<1){
+      bees.forEach(b=>pollen += b.bonus);
+      f.position.set(Math.random()*40-20,0.4,Math.random()*40-20);
+      updateHUD();
+    }
+  });
+
+  // Enemy collision
+  enemies.forEach(e=>{
+    if(player.position.distanceTo(e.position)<1){
+      pollen = Math.max(0,pollen-1);
+      updateHUD();
+    }
+  });
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+window.addEventListener('resize',()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+`);
+
+    // README
+    zip.file("README.txt", "BeeLike3D - 3D spel med bin och pollen\nÖppna index.html i din webbläsare för att spela.");
+
+    // Generate ZIP
+    const content = await zip.generateAsync({type:"blob"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(content);
+    link.download = "BeeLike3D.zip";
+    link.click();
+});
+</script>
+</body>
+</html>
